@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI-Readable Storefront & Menu Sync</title>
+  <style>
+    :root {
+      --bg: #f6f5f2;
+      --card: #ffffff;
+      --ink: #1a1f1c;
+      --muted: #5c6660;
+      --accent: #1e4d35;
+      --accent-soft: #e9f2ed;
+      --border: #dfe4e0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding: 24px 16px 60px;
+      line-height: 1.5;
+    }
+    .container { max-width: 900px; margin: 0 auto; }
+    h1 { font-size: 1.5rem; margin-bottom: 4px; }
+    .subtitle { color: var(--muted); font-size: 0.92rem; margin-bottom: 18px; }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    input {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      font-size: 0.92rem;
+    }
+    .btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    pre {
+      background: #141816;
+      color: #eef3f0;
+      padding: 14px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 0.8rem;
+      margin-top: 8px;
+      white-space: pre-wrap;
+    }
+    .gbp-box {
+      background: var(--accent-soft);
+      border: 1px solid #c6ddd0;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 0.92rem;
+    }
+    .hidden { display: none; }
+    @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>AI-Readable Storefront & Menu Sync</h1>
+    <p class="subtitle">Turn photo or PDF menus into clean HTML, Schema.org JSON-LD, and Google Business Profile copy.</p>
+
+    <section class="panel">
+      <form id="syncForm">
+        <div class="grid-2">
+          <div>
+            <label for="businessName">Business Name</label>
+            <input type="text" id="businessName" value="Bushwick Corner Cafe" required />
+          </div>
+          <div>
+            <label for="neighborhood">Brooklyn Neighborhood</label>
+            <input type="text" id="neighborhood" value="Bushwick" required />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label for="address">Street Address</label>
+            <input type="text" id="address" value="123 Wyckoff Ave" required />
+          </div>
+          <div>
+            <label for="phone">Phone</label>
+            <input type="text" id="phone" value="(718) 555-0140" required />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label for="websiteUrl">Website URL</label>
+            <input type="text" id="websiteUrl" value="https://example.com" required />
+          </div>
+          <div>
+            <label for="hoursText">Hours</label>
+            <input type="text" id="hoursText" value="Mon-Sun 7:00 AM - 7:00 PM" required />
+          </div>
+        </div>
+        <div style="margin-bottom: 14px;">
+          <label for="menuFile">Menu Image or PDF</label>
+          <input type="file" id="menuFile" accept=".pdf,image/*" required />
+        </div>
+        <button class="btn" id="syncBtn" type="submit">Generate AI-Readable Storefront</button>
+      </form>
+    </section>
+
+    <section id="outputPanel" class="panel hidden">
+      <h2 id="outHeading" style="font-size:1.15rem; margin-bottom:10px;"></h2>
+      <div class="gbp-box">
+        <strong>Google Business Profile / AI Summary Copy:</strong>
+        <div id="gbpCopy" style="margin-top:4px;"></div>
+      </div>
+      <h3 style="font-size:0.95rem;">Embeddable HTML + JSON-LD Snippet</h3>
+      <pre id="htmlOut"></pre>
+      <h3 style="font-size:0.95rem; margin-top:14px;">Standalone JSON-LD Schema</h3>
+      <pre id="jsonLdOut"></pre>
+    </section>
+  </div>
+
+  <script>
+    const syncForm = document.getElementById("syncForm");
+    const syncBtn = document.getElementById("syncBtn");
+    const outputPanel = document.getElementById("outputPanel");
+
+    syncForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fileInput = document.getElementById("menuFile");
+      if (!fileInput.files.length) return;
+
+      syncBtn.disabled = true;
+      syncBtn.textContent = "Extracting Menu...";
+
+      const fd = new FormData();
+      fd.append("file", fileInput.files[0]);
+      fd.append("business_name", document.getElementById("businessName").value);
+      fd.append("neighborhood", document.getElementById("neighborhood").value);
+      fd.append("address", document.getElementById("address").value);
+      fd.append("phone", document.getElementById("phone").value);
+      fd.append("website_url", document.getElementById("websiteUrl").value);
+      fd.append("hours_text", document.getElementById("hoursText").value);
+
+      try {
+        const res = await fetch("/api/sync-storefront", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Sync failed");
+
+        document.getElementById("outHeading").textContent =
+          `${data.business_name} — ${data.item_count} Structured Items`;
+        document.getElementById("gbpCopy").textContent = data.gbp_summary;
+        document.getElementById("htmlOut").textContent = data.html_snippet;
+        document.getElementById("jsonLdOut").textContent = data.json_ld;
+        outputPanel.classList.remove("hidden");
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        syncBtn.disabled = false;
+        syncBtn.textContent = "Generate AI-Readable Storefront";
+      }
+    });
+  </script>
+</body>
+</html>
