@@ -48,8 +48,21 @@
       padding: 10px 16px;
       border-radius: 10px;
       font-weight: 600;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .btn.secondary {
+      background: #fff;
+      color: var(--ink);
+      border: 1px solid var(--border);
+    }
+    .action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
     }
     pre {
       background: #141816;
@@ -76,7 +89,7 @@
 <body>
   <div class="container">
     <h1>AI-Readable Storefront & Menu Sync</h1>
-    <p class="subtitle">Turn photo or PDF menus into clean HTML, Schema.org JSON-LD, and Google Business Profile copy.</p>
+    <p class="subtitle">Generate a ready-to-publish GitHub Pages menu site, Schema.org JSON-LD, and Google Business Profile copy.</p>
 
     <section class="panel">
       <form id="syncForm">
@@ -102,8 +115,8 @@
         </div>
         <div class="grid-2">
           <div>
-            <label for="websiteUrl">Website URL</label>
-            <input type="text" id="websiteUrl" value="https://example.com" required />
+            <label for="websiteUrl">Target Public Menu URL (GitHub Pages)</label>
+            <input type="text" id="websiteUrl" value="https://yourusername.github.io/brooklyn-menus/bushwick-corner-cafe/" required />
           </div>
           <div>
             <label for="hoursText">Hours</label>
@@ -114,20 +127,27 @@
           <label for="menuFile">Menu Image or PDF</label>
           <input type="file" id="menuFile" accept=".pdf,image/*" required />
         </div>
-        <button class="btn" id="syncBtn" type="submit">Generate AI-Readable Storefront</button>
+        <button class="btn" id="syncBtn" type="submit">Build GitHub Pages Menu & Sync Copy</button>
       </form>
     </section>
 
     <section id="outputPanel" class="panel hidden">
-      <h2 id="outHeading" style="font-size:1.15rem; margin-bottom:10px;"></h2>
+      <h2 id="outHeading" style="font-size:1.15rem; margin-bottom:6px;"></h2>
+      <p id="savedPath" class="subtitle" style="margin-bottom:12px;"></p>
+
+      <div class="action-bar">
+        <a class="btn" id="previewLink" href="#" target="_blank">Preview Live Menu Page</a>
+        <a class="btn secondary" id="downloadLink" href="#">Download index.html</a>
+        <button class="btn secondary" id="copyGbpBtn" type="button">Copy Google Profile Text</button>
+      </div>
+
       <div class="gbp-box">
-        <strong>Google Business Profile / AI Summary Copy:</strong>
+        <strong>Google Business Profile / Social Bio Copy (Hand to Owner):</strong>
         <div id="gbpCopy" style="margin-top:4px;"></div>
       </div>
-      <h3 style="font-size:0.95rem;">Embeddable HTML + JSON-LD Snippet</h3>
+
+      <h3 style="font-size:0.95rem;">Embeddable HTML + JSON-LD Snippet (If Owner Has Existing Website)</h3>
       <pre id="htmlOut"></pre>
-      <h3 style="font-size:0.95rem; margin-top:14px;">Standalone JSON-LD Schema</h3>
-      <pre id="jsonLdOut"></pre>
     </section>
   </div>
 
@@ -135,6 +155,14 @@
     const syncForm = document.getElementById("syncForm");
     const syncBtn = document.getElementById("syncBtn");
     const outputPanel = document.getElementById("outputPanel");
+    const copyGbpBtn = document.getElementById("copyGbpBtn");
+
+    copyGbpBtn.addEventListener("click", async () => {
+      const text = document.getElementById("gbpCopy").textContent;
+      await navigator.clipboard.writeText(text);
+      copyGbpBtn.textContent = "Copied!";
+      setTimeout(() => (copyGbpBtn.textContent = "Copy Google Profile Text"), 1800);
+    });
 
     syncForm.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -142,7 +170,7 @@
       if (!fileInput.files.length) return;
 
       syncBtn.disabled = true;
-      syncBtn.textContent = "Extracting Menu...";
+      syncBtn.textContent = "Building Menu Page...";
 
       const fd = new FormData();
       fd.append("file", fileInput.files[0]);
@@ -159,16 +187,19 @@
         if (!res.ok) throw new Error(data.detail || "Sync failed");
 
         document.getElementById("outHeading").textContent =
-          `${data.business_name} — ${data.item_count} Structured Items`;
+          `${data.business_name} — ${data.item_count} Menu Items Ready`;
+        document.getElementById("savedPath").textContent =
+          `Saved locally to: ${data.exported_path}`;
+        document.getElementById("previewLink").href = `/api/preview/${data.slug}`;
+        document.getElementById("downloadLink").href = `/api/download/${data.slug}`;
         document.getElementById("gbpCopy").textContent = data.gbp_summary;
         document.getElementById("htmlOut").textContent = data.html_snippet;
-        document.getElementById("jsonLdOut").textContent = data.json_ld;
         outputPanel.classList.remove("hidden");
       } catch (err) {
         alert(err.message);
       } finally {
         syncBtn.disabled = false;
-        syncBtn.textContent = "Generate AI-Readable Storefront";
+        syncBtn.textContent = "Build GitHub Pages Menu & Sync Copy";
       }
     });
   </script>
